@@ -1,11 +1,15 @@
 package com.halaltravel.app
-
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
+import android.webkit.GeolocationPermissions
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -17,62 +21,44 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 
-private val Deep=Color(0xFF102B28)
-private val SurfaceGreen=Color(0xFF1B3A35)
-private val Sand=Color(0xFFD9C69A)
-private val Soft=Color(0xFFB6C4BD)
-private val White=Color(0xFFF7F5EF)
-data class Place(val name:String,val country:String,val detail:String)
-private val places=listOf(
- Place("Kuala Lumpur","Malaysia","Build an itinerary around neighbourhoods, prayer facilities and local food markets."),
- Place("Istanbul","Türkiye","Explore both sides of the city and check opening times, transport and restaurant credentials."),
- Place("London","United Kingdom","Compare areas, prayer spaces, transport links and restaurant-level halal evidence."),
- Place("Singapore","Singapore","Plan by district and verify each restaurant's current certification or confirmation."),
- Place("Tokyo","Japan","Research halal-friendly areas in advance; check ingredients, preparation and cross-contact directly.")
-)
-data class Mosque(val name:String,val city:String,val note:String)
-private val mosques=listOf(
- Mosque("Masjid Negara","Kuala Lumpur, Malaysia","National mosque and visitor information should be checked before travel."),
- Mosque("Tokyo Camii","Tokyo, Japan","Check visitor access and prayer arrangements before arriving."),
- Mosque("London Central Mosque","London, United Kingdom","Check current visitor guidance and prayer times."),
- Mosque("Sultan Ahmed Mosque","Istanbul, Türkiye","Respect visitor access guidance and prayer-time arrangements.")
-)
-class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent{TravelApp()}}}
-@Composable fun TravelApp(){
+private val bg=Color(0xFF102B28)
+private val panel=Color(0xFF1B3A35)
+private val sand=Color(0xFFD9C69A)
+private val muted=Color(0xFFB6C4BD)
+class MainActivity:ComponentActivity(){
+ private val ask=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION));setContent{HalalApp()}}
+}
+@Composable fun HalalApp(){
  var tab by remember{mutableIntStateOf(0)}
- var search by remember{mutableStateOf("")}
- var saved by remember{mutableStateOf(setOf<String>())}
- var foodFilter by remember{mutableStateOf("All")}
- MaterialTheme(colorScheme=darkColorScheme(primary=Sand,background=Deep,surface=SurfaceGreen,onSurface=White,onBackground=White)){
- Scaffold(containerColor=Deep,bottomBar={NavigationBar(containerColor=SurfaceGreen){listOf("Explore","Food guide","Mosques","Saved").forEachIndexed{i,label->NavigationBarItem(selected=tab==i,onClick={tab=i},icon={Icon(when(i){0->Icons.Default.Explore;1->Icons.Default.Restaurant;2->Icons.Default.Place;else->Icons.Default.Bookmark},null)},label={Text(label,fontSize=10.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=Deep,selectedTextColor=Sand,indicatorColor=Sand,unselectedIconColor=Soft,unselectedTextColor=Soft))}}}){pad->
- Column(Modifier.fillMaxSize().padding(pad).padding(horizontal=18.dp)){
- Row(Modifier.fillMaxWidth().padding(vertical=15.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("HALAL",color=Sand,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=3.sp);Text("TRAVEL",fontSize=25.sp,fontWeight=FontWeight.Black)};Surface(color=SurfaceGreen,shape=RoundedCornerShape(50)){Text("  GLOBAL GUIDE  ",Modifier.padding(vertical=9.dp),fontSize=9.sp,color=Soft)}}
- when(tab){
- 0->{
-  Text("See the world, travel with confidence.",fontSize=27.sp,fontWeight=FontWeight.Bold,lineHeight=32.sp)
-  Text("Destinations, food guidance and prayer-friendly planning.",color=Soft,fontSize=13.sp,modifier=Modifier.padding(top=6.dp,bottom=13.dp))
-  OutlinedTextField(search,{search=it},Modifier.fillMaxWidth(),placeholder={Text("Search a destination…")},leadingIcon={Icon(Icons.Default.Search,null)},singleLine=true,shape=RoundedCornerShape(14.dp))
-  Surface(color=SurfaceGreen,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().padding(vertical=13.dp)){Column(Modifier.padding(15.dp)){Text("TRAVEL SMARTER",color=Sand,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp);Text("Halal information should be transparent.",fontSize=17.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=4.dp));Text("Every food listing will show its evidence level, source and last-checked date. No blanket assumptions by country.",fontSize=11.sp,color=Soft,modifier=Modifier.padding(top=5.dp))}}
-  Text("Explore destinations",fontSize=18.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(bottom=8.dp))
-  val shown=places.filter{it.name.contains(search,true)||it.country.contains(search,true)||it.detail.contains(search,true)}
-  LazyColumn(contentPadding=PaddingValues(bottom=18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){items(shown){p->Surface(color=SurfaceGreen,shape=RoundedCornerShape(17.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(15.dp)){Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(p.country.uppercase(),color=Sand,fontSize=9.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp);Text(p.name,fontSize=20.sp,fontWeight=FontWeight.Bold)};IconButton(onClick={saved=if(p.name in saved)saved-p.name else saved+p.name}){Icon(if(p.name in saved)Icons.Default.Bookmark else Icons.Default.BookmarkBorder,null,tint=Sand)}};Text(p.detail,color=Soft,fontSize=12.sp,lineHeight=17.sp)}}}}
- }
- 1->Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
-  Text("Halal food confidence",fontSize=27.sp,fontWeight=FontWeight.Bold)
-  Text("A clear evidence system — not a guess based on a restaurant's location or cuisine.",color=Soft,fontSize=12.sp,lineHeight=17.sp)
-  Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("All","Verified","Confirmed","Partial","Unverified").forEach{FilterChip(selected=foodFilter==it,onClick={foodFilter=it},label={Text(it,fontSize=10.sp)})}}
-  val tiers=listOf(Triple("VERIFIED","Certification or authoritative evidence is recorded, with the issuing body and validity checked where available.",Color(0xFF8ED6A5)),Triple("RESTAURANT-CONFIRMED","The restaurant has directly confirmed its halal status. Scope and date of confirmation are shown.",Sand),Triple("PARTIAL","Some items or processes are confirmed, but the whole menu or kitchen is not established as halal.",Color(0xFFFFC477)),Triple("UNVERIFIED","No reliable confirmation is available yet. Treat this listing as unconfirmed.",Color(0xFFFF9288)))
-  val filtered=tiers.filter{foodFilter=="All"||it.first.contains(foodFilter.uppercase().replace("CONFIRMED","RESTAURANT-CONFIRMED"))||it.first==foodFilter.uppercase()}
-  LazyColumn(contentPadding=PaddingValues(bottom=18.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){items(filtered){tier->Surface(color=SurfaceGreen,shape=RoundedCornerShape(15.dp)){Column(Modifier.padding(15.dp)){Text(tier.first,color=tier.third,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=1.sp);Text(tier.second,color=White,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(top=6.dp))}}};item{Text("No live restaurant directory is connected in this starter build. Listings must be sourced and checked before being presented as current.",color=Soft,fontSize=10.sp,lineHeight=15.sp)}}
- }
- 2->{
-  Text("Prayer spaces",fontSize=27.sp,fontWeight=FontWeight.Bold)
-  Text("A starting list of well-known mosques. Confirm visitor access, prayer times and local arrangements before visiting.",color=Soft,fontSize=12.sp,lineHeight=17.sp,modifier=Modifier.padding(bottom=8.dp))
-  LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=18.dp)){items(mosques){m->Surface(color=SurfaceGreen,shape=RoundedCornerShape(15.dp)){Row(Modifier.padding(15.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Place,null,tint=Sand,modifier=Modifier.size(28.dp));Column(Modifier.padding(start=12.dp)){Text(m.name,fontWeight=FontWeight.Bold,fontSize=16.sp);Text(m.city,color=Sand,fontSize=11.sp);Text(m.note,color=Soft,fontSize=11.sp,lineHeight=15.sp,modifier=Modifier.padding(top=4.dp))}}}}}
- }
- else->Column(verticalArrangement=Arrangement.spacedBy(10.dp)){Text("Saved places",fontSize=27.sp,fontWeight=FontWeight.Bold);Text(if(saved.isEmpty())"Save destinations from Explore to build your trip shortlist." else saved.size.toString()+" saved destination(s)",color=Soft);saved.forEach{Surface(color=SurfaceGreen,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()){Text(it,Modifier.padding(16.dp),fontWeight=FontWeight.SemiBold)}}}
- }
+ var query by remember{mutableStateOf("")}
+ MaterialTheme(colorScheme=darkColorScheme(primary=sand,background=bg,surface=panel,onSurface=Color.White,onBackground=Color.White)){
+ Scaffold(containerColor=bg,bottomBar={NavigationBar(containerColor=panel){listOf("Discover","Live map","Halal guide","Reviews").forEachIndexed{i,s->NavigationBarItem(selected=tab==i,onClick={tab=i},icon={Icon(when(i){0->Icons.Default.Explore;1->Icons.Default.Map;2->Icons.Default.Restaurant;else->Icons.Default.RateReview},null)},label={Text(s,fontSize=10.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=bg,selectedTextColor=sand,indicatorColor=sand,unselectedIconColor=muted,unselectedTextColor=muted))}}}){p->
+ Column(Modifier.fillMaxSize().padding(p).padding(horizontal=15.dp)){
+  Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("HALAL",color=sand,fontSize=10.sp,fontWeight=FontWeight.Bold,letterSpacing=3.sp);Text("TRAVEL",fontSize=24.sp,fontWeight=FontWeight.Black)};Text("LIVE DISCOVERY",color=muted,fontSize=9.sp)}
+  when(tab){
+   0->{Text("Travel with confidence.",fontSize=27.sp,fontWeight=FontWeight.Bold);Text("Find nearby mosques, prayer rooms and food venues with live map data.",color=muted,fontSize=12.sp,modifier=Modifier.padding(vertical=9.dp));LiveMap("",Modifier.weight(1f))}
+   1->{Text("Explore around you",fontSize=25.sp,fontWeight=FontWeight.Bold);Text("Allow location access or search for a city or address.",color=muted,fontSize=12.sp,modifier=Modifier.padding(vertical=8.dp));OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Search city or address")},leadingIcon={Icon(Icons.Default.Search,null)},shape=RoundedCornerShape(12.dp));LiveMap(query,Modifier.weight(1f).padding(top=8.dp))}
+   2->{Text("Halal confidence",fontSize=25.sp,fontWeight=FontWeight.Bold);Text("A map tag is a discovery clue, not proof of halal certification.",color=muted,fontSize=12.sp,modifier=Modifier.padding(vertical=10.dp));listOf(Triple("CERTIFIED","Only use after checking a current certificate and issuing body.",Color(0xFF8ED6A5)),Triple("VENUE CONFIRMED","The venue directly confirmed halal status; show date and scope.",sand),Triple("COMMUNITY / MAP DATA","OpenStreetMap tags are useful clues, not certification evidence.",Color(0xFFFFC477)),Triple("UNCONFIRMED","No reliable evidence yet. Contact the venue before relying on the listing.",Color(0xFFFF9288))).forEach{v->Surface(color=panel,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().padding(bottom=9.dp)){Column(Modifier.padding(14.dp)){Text(v.first,color=v.third,fontWeight=FontWeight.Bold,fontSize=10.sp);Text(v.second,color=Color.White,fontSize=12.sp,modifier=Modifier.padding(top=5.dp))}}};Text("Source: OpenStreetMap contributors. Coverage varies by area.",color=muted,fontSize=10.sp)}
+   else->{Text("Reviews & photos",fontSize=25.sp,fontWeight=FontWeight.Bold);Text("Trustpilot scores will only be shown when a venue has a matching profile and permitted widget/API access. We will not invent ratings.",color=muted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(vertical=10.dp));Surface(color=panel,shape=RoundedCornerShape(15.dp)){Column(Modifier.padding(15.dp)){Text("Traveller reviews",fontWeight=FontWeight.Bold,fontSize=17.sp);Text("A native system for ratings, written reviews and photo uploads needs user accounts, image storage and moderation. This is planned as a connected service, not fake local-only reviews.",color=muted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(top=6.dp))}};Spacer(Modifier.height(12.dp));Text("Confirm opening hours, prayer access and halal claims directly with each venue.",color=muted,fontSize=11.sp)}
+  }
  }
 }}
+}
+@Composable private fun LiveMap(q:String,modifier:Modifier=Modifier){
+ val html=remember(q){mapPage(q)}
+ AndroidView(modifier=modifier.fillMaxWidth(),factory={c->WebView(c).apply{settings.javaScriptEnabled=true;settings.domStorageEnabled=true;settings.setGeolocationEnabled(true);webChromeClient=object:WebChromeClient(){override fun onGeolocationPermissionsShowPrompt(origin:String?,callback:GeolocationPermissions.Callback?){callback?.invoke(origin,true,false)}};webViewClient=WebViewClient();loadDataWithBaseURL("https://halaltravel.app/",html,"text/html","UTF-8",null)}},update={it.loadDataWithBaseURL("https://halaltravel.app/",html,"text/html","UTF-8",null)})
+}
+private fun mapPage(query:String):String{
+ val safe=query.replace("\\","\\\\").replace("'","\\'").replace("\n"," ")
+ return """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><style>html,body,#map{height:100%;margin:0;background:#102b28;font:13px Arial}.key{position:absolute;z-index:999;bottom:10px;left:8px;background:#102b28;color:white;padding:7px;border-radius:8px}</style></head><body><div id="map"></div><div class="key">Blue: prayer · Green: halal-tagged · Gold: food</div><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
+const map=L.map('map').setView([36.8,10.18],12);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);let pins=L.layerGroup().addTo(map);
+function info(t){let n=t.name||t['name:en']||t.brand||'Unnamed place',a=[t['addr:housenumber'],t['addr:street'],t['addr:city']||t['addr:town']].filter(Boolean).join(', '),k=t.amenity==='place_of_worship'?'Mosque / worship':t.amenity==='prayer_room'?'Prayer room':t['diet:halal']==='yes'?'Halal-tagged food':'Food venue';return '<b>'+n+'</b><br>'+k+'<br>'+(a||'Address not recorded')+'<br><small>'+(t['diet:halal']==='yes'?'Community halal tag; not certification proof':'Confirm details with venue')+'</small>'}
+async function places(lat,lon){pins.clearLayers();let q='[out:json][timeout:20];(node(around:7000,'+lat+','+lon+')["amenity"="place_of_worship"]["religion"="muslim"];way(around:7000,'+lat+','+lon+')["amenity"="place_of_worship"]["religion"="muslim"];node(around:7000,'+lat+','+lon+')["amenity"="prayer_room"];way(around:7000,'+lat+','+lon+')["amenity"="prayer_room"];node(around:7000,'+lat+','+lon+')["amenity"="restaurant"];way(around:7000,'+lat+','+lon+')["amenity"="restaurant"];node(around:7000,'+lat+','+lon+')["diet:halal"="yes"];way(around:7000,'+lat+','+lon+')["diet:halal"="yes"];);out center tags;';try{let r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:q}),d=await r.json();d.elements.forEach(e=>{let t=e.tags||{},a=e.lat||(e.center&&e.center.lat),b=e.lon||(e.center&&e.center.lon);if(!a||!b)return;let prayer=t.amenity==='place_of_worship'||t.amenity==='prayer_room',halal=t['diet:halal']==='yes',c=prayer?'#328cff':halal?'#27ae60':'#d49b40';L.circleMarker([a,b],{radius:7,color:'#fff',weight:1,fillColor:c,fillOpacity:1}).bindPopup(info(t)).addTo(pins)})}catch(e){console.log('Map data unavailable',e)}}
+function locate(){if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>{let a=p.coords.latitude,b=p.coords.longitude;map.setView([a,b],14);L.circleMarker([a,b],{radius:8,color:'white',fillColor:'#1769ff',fillOpacity:1}).bindPopup('Your device location').addTo(map);places(a,b)},()=>places(36.8,10.18),{enableHighAccuracy:true,timeout:12000});else places(36.8,10.18)}
+async function search(q){if(!q){locate();return}try{let r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q)),d=await r.json();if(d.length){let a=+d[0].lat,b=+d[0].lon;map.setView([a,b],14);places(a,b)}else locate()}catch(e){locate()}}
+search('${safe}');
+</script></body></html>"""
 }
