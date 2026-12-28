@@ -1,6 +1,8 @@
 package com.halaltravel.app
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.webkit.GeolocationPermissions
 import android.webkit.WebChromeClient
@@ -10,6 +12,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -41,12 +46,56 @@ class MainActivity:ComponentActivity(){
   when(tab){
    0->{Text("Explore the world.",fontSize=27.sp,fontWeight=FontWeight.Bold);Text("Discover mosques, prayer spaces and halal food across the UK and worldwide. Choose a destination to explore.",color=muted,fontSize=12.sp,modifier=Modifier.padding(vertical=8.dp));OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Search any city or country")},leadingIcon={Icon(Icons.Default.Search,null)},shape=RoundedCornerShape(12.dp));Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){listOf("London, UK","Manchester, UK","Birmingham, UK").forEach{city->FilterChip(selected=query==city,onClick={query=city},label={Text(city,fontSize=10.sp)})}};Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){listOf("New York, USA","Istanbul, Türkiye","Kuala Lumpur, Malaysia").forEach{city->FilterChip(selected=query==city,onClick={query=city},label={Text(city,fontSize=10.sp)})}};LiveMap(query,Modifier.weight(1f))}
    1->{Text("Explore around you",fontSize=25.sp,fontWeight=FontWeight.Bold);Text("Allow location access or search for a city or address.",color=muted,fontSize=12.sp,modifier=Modifier.padding(vertical=8.dp));OutlinedTextField(query,{query=it},Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("e.g. London, Manchester, New York, Tokyo")},leadingIcon={Icon(Icons.Default.Search,null)},shape=RoundedCornerShape(12.dp));LiveMap(query,Modifier.weight(1f).padding(top=8.dp))}
-   2->{Text("Halal confidence",fontSize=25.sp,fontWeight=FontWeight.Bold);Text("A map tag is a discovery clue, not proof of halal certification.",color=muted,fontSize=12.sp,modifier=Modifier.padding(vertical=10.dp));listOf(Triple("CERTIFIED","Only use after checking a current certificate and issuing body.",Color(0xFF8ED6A5)),Triple("VENUE CONFIRMED","The venue directly confirmed halal status; show date and scope.",sand),Triple("COMMUNITY / MAP DATA","OpenStreetMap tags are useful clues, not certification evidence.",Color(0xFFFFC477)),Triple("UNCONFIRMED","No reliable evidence yet. Contact the venue before relying on the listing.",Color(0xFFFF9288))).forEach{v->Surface(color=panel,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().padding(bottom=9.dp)){Column(Modifier.padding(14.dp)){Text(v.first,color=v.third,fontWeight=FontWeight.Bold,fontSize=10.sp);Text(v.second,color=Color.White,fontSize=12.sp,modifier=Modifier.padding(top=5.dp))}}};Text("Source: OpenStreetMap contributors. Coverage varies by area.",color=muted,fontSize=10.sp)}
-   else->{Text("Reviews & photos",fontSize=25.sp,fontWeight=FontWeight.Bold);Text("Trustpilot scores will only be shown when a venue has a matching profile and permitted widget/API access. We will not invent ratings.",color=muted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(vertical=10.dp));Surface(color=panel,shape=RoundedCornerShape(15.dp)){Column(Modifier.padding(15.dp)){Text("Traveller reviews",fontWeight=FontWeight.Bold,fontSize=17.sp);Text("A native system for ratings, written reviews and photo uploads needs user accounts, image storage and moderation. This is planned as a connected service, not fake local-only reviews.",color=muted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.padding(top=6.dp))}};Spacer(Modifier.height(12.dp));Text("Confirm opening hours, prayer access and halal claims directly with each venue.",color=muted,fontSize=11.sp)}
+   2->{GuideScreen(query)}
+   else->{ReviewScreen(query)}
   }
  }
 }}
 }
+
+private fun launchMaps(context: android.content.Context, term: String) {
+ val url = "https://www.google.com/maps/search/?api=1&query=" + Uri.encode(term)
+ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+}
+@Composable private fun ActionCard(title:String, detail:String, term:String) {
+ val context = LocalContext.current
+ Surface(color=panel,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().padding(bottom=9.dp)) {
+  Row(Modifier.padding(13.dp),verticalAlignment=Alignment.CenterVertically) {
+   Column(Modifier.weight(1f)) { Text(title,fontWeight=FontWeight.Bold,fontSize=14.sp); Text(detail,color=muted,fontSize=11.sp,modifier=Modifier.padding(top=4.dp)) }
+   IconButton(onClick={launchMaps(context,term)}) { Icon(Icons.Default.OpenInNew,null,tint=sand) }
+  }
+ }
+}
+@Composable private fun GuideScreen(query:String) {
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=12.dp)) {
+  Text("Halal guide",fontSize=26.sp,fontWeight=FontWeight.Bold)
+  Text("Live map searches for your destination. Results open in Google Maps.",color=muted,fontSize=12.sp,modifier=Modifier.padding(vertical=8.dp))
+  ActionCard("Mosques & Islamic centres","Find nearby mosques and Islamic centres.","Mosques and Islamic centres in $query")
+  ActionCard("Prayer rooms","Find prayer facilities in public places.","Muslim prayer rooms in $query")
+  ActionCard("Halal restaurants","Search restaurants and check current halal status.","Halal restaurants in $query")
+  ActionCard("Halal butchers & groceries","Find halal food shops and butchers.","Halal butcher and grocery in $query")
+  ActionCard("Halal-friendly hotels","Check facilities and guest information before booking.","Muslim friendly hotels in $query")
+  Text("Halal confidence",fontSize=18.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=8.dp,bottom=5.dp))
+  listOf("CERTIFIED — rely on a current certificate and issuing body.","VENUE CONFIRMED — ask the venue directly and note what was confirmed.","COMMUNITY / MAP DATA — useful discovery clues, not proof of certification.","UNCONFIRMED — contact the venue before relying on a halal claim.").forEach { item ->
+   Surface(color=panel,shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth().padding(bottom=7.dp)){Text(item,color=Color.White,fontSize=12.sp,modifier=Modifier.padding(12.dp))}
+  }
+ }
+}
+@Composable private fun ReviewScreen(query:String) {
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom=12.dp)) {
+  Text("Reviews & photos",fontSize=25.sp,fontWeight=FontWeight.Bold)
+  Text("Open current visitor reviews and photos for places in your destination. These are external Google Maps results, not reviews hosted by HALALTRAVEL.",color=muted,fontSize=12.sp,modifier=Modifier.padding(vertical=8.dp))
+  ActionCard("Halal restaurant reviews","Read recent visitor feedback and view venue photos.","Halal restaurant reviews in $query")
+  ActionCard("Mosque reviews & photos","Check visitor information, access and photos.","Mosques in $query")
+  ActionCard("Hotel reviews","Compare recent guest feedback and locations.","Hotels in $query")
+  ActionCard("Explore places","Search attractions and local recommendations.","Places to visit in $query")
+  Surface(color=panel,shape=RoundedCornerShape(14.dp)) { Column(Modifier.padding(14.dp)) {
+   Text("About reviews",fontWeight=FontWeight.Bold,fontSize=16.sp)
+   Text("HALALTRAVEL does not yet collect its own user ratings, written reviews or photo uploads. We link to live external reviews instead of displaying invented ratings. Always verify halal status and prayer access directly with the venue.",color=muted,fontSize=12.sp,modifier=Modifier.padding(top=6.dp))
+  }}
+ }
+}
+
 @Composable private fun LiveMap(q:String,modifier:Modifier=Modifier){
  val html=remember(q){mapPage(q)}
  AndroidView(modifier=modifier.fillMaxWidth(),factory={ctx->WebView(ctx).apply{settings.javaScriptEnabled=true;settings.domStorageEnabled=true;settings.setGeolocationEnabled(true);settings.loadsImagesAutomatically=true;webChromeClient=object:WebChromeClient(){override fun onGeolocationPermissionsShowPrompt(origin:String?,callback:GeolocationPermissions.Callback?){callback?.invoke(origin,true,false)}};webViewClient=WebViewClient();tag=q;loadDataWithBaseURL("https://halaltravel.app/",html,"text/html","UTF-8",null)}},update={view->if(view.tag!=q){view.tag=q;view.loadDataWithBaseURL("https://halaltravel.app/",mapPage(q),"text/html","UTF-8",null)}})
